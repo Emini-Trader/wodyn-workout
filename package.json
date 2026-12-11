@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test": "vite build --config test/vite.config.mjs && cd dist-test && node --enable-source-maps --test"
   },
   "dependencies": {
     "react": "^19.3.1",
