@@ -45,6 +45,12 @@ npm install
 npm run dev
 ```
 
+Testy logiki domenowej i scalania danych (Node ≥ 22.18):
+
+```bash
+npm test
+```
+
 ## Deploy na Vercel
 
 1. Wypchnij repozytorium na GitHub i w Vercelu wybierz **Add New → Project → Import** tego repozytorium.

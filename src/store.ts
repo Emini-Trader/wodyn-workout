@@ -153,5 +153,8 @@ export function mergeData(a: AppData, b: AppData): AppData {
 }
 
 export function isValidData(x: unknown): x is AppData {
-  return !!x && typeof x === 'object' && (x as AppData).v === 1 && typeof (x as AppData).weeks === 'object'
+  if (!x || typeof x !== 'object') return false
+  const { v, weeks } = x as AppData
+  // typeof null === 'object', a mergeData wywraca się na weeks: null
+  return v === 1 && typeof weeks === 'object' && weeks !== null
 }
