@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Testy logiki domenowej i scalania danych (Node ≥ 22.18):
+Testy logiki domenowej i scalania danych:
 
 ```bash
 npm test
