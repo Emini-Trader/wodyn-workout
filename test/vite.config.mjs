@@ -9,6 +9,7 @@ export default defineConfig({
     ssr: true,
     outDir: 'dist-test',
     sourcemap: true,
+    copyPublicDir: false,
     rolldownOptions: {
       input: readdirSync('test')
         .filter((file) => file.endsWith('.test.ts'))
