@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { ExerciseImage } from '#active-plan/ExerciseImage'
 import { DAYS, MODE_INFO, PLAN, WEEKS, WEEK_INFO, dayById, dayLabel, fmtRange, repsUnit, rirTarget, type Block, type DayId, type Exercise } from '../plan'
 import { getSession, setKey, updateSessionMeta, updateSet, useData, type AppData, type SetLog } from '../store'
 import { bestOfWeek, e1rm, fmtNum, fmtSet, isLogged, previousSet, progression, restAfter, sessionStats, weekStats } from '../logic'
@@ -286,6 +287,7 @@ function ExerciseHead({ e, week, day, data, solo, onHistory }: { e: Exercise; we
   const best = e.main ? bestOfWeek(data, week, day, e).best1rm : null
   return (
     <div className="ex-head">
+      {ExerciseImage && <ExerciseImage exercise={e} />}
       <div className="ex-name-row">
         {!solo && <span className="code">{e.code}</span>}
         <span className="ex-name">{e.name}</span>

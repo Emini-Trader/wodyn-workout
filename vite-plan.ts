@@ -9,7 +9,7 @@ import { plan as fit } from './src/plans/fit/index.ts'
 import { plan as picp } from './src/plans/picp/index.ts'
 
 const PLANS: Record<PlanId, WorkoutPlan> = { picp, fit }
-const TYPES: Record<string, string> = { '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' }
+const TYPES: Record<string, string> = { '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' }
 
 export function workoutPlan(id: PlanId): Plugin {
   const { app } = PLANS[id]

@@ -35,7 +35,10 @@ Różnice w działaniu względem PICP:
 - **Ćwiczenia jednostronne** – jedna seria to obie strony, a wpisane powtórzenia dotyczą jednej nogi / strony.
 - **Progresja** – „Możesz dołożyć ciężar” pojawia się tylko, gdy każda seria ma górny zakres, zapisany RIR ≥ 2 i obciążenie większe od zera.
 - **Postępy** – wykresy ciężaru i powtórzeń każdego ćwiczenia zamiast e1RM trzech bojów.
-- **Trening** – rozgrzewka (bez zapisywania) i wskazówki techniczne przy ćwiczeniach.
+- **Trening** – rozgrzewka (bez zapisywania), wskazówki techniczne i ilustracja poglądowa przy każdym ćwiczeniu (dotknięcie powiększa).
+- **Offline** – całość, razem z ilustracjami, działa bez sieci już po pierwszym uruchomieniu online.
+
+Ilustracje leżą w `public-fit/exercises/<id ćwiczenia>.webp`, a ich opisy w `src/plans/fit/images.ts`. Po podmianie obrazu podbij wersję `CACHE` w `public-fit/sw.js`, inaczej zainstalowana aplikacja zostanie przy starym.
 
 ## Co jest w środku
 
@@ -102,6 +105,7 @@ Konflikty są scalane seria po serii (wygrywa nowsza zmiana), więc wpisy z dwó
 ```
 src/plans/<id>/index.ts  – definicja planu: ćwiczenia, przerwy, progresja, klucze danych, nazwy
 src/plans/<id>/Rules.tsx – treść zakładki Zasady
+src/plans/<id>/ExerciseImage – miniatura ćwiczenia albo null, gdy plan nie ma ilustracji
 src/plans/types.ts       – wspólny kształt planu
 src/plan.ts              – aktywny plan; reszta aplikacji importuje plan tylko stąd
 src/store.ts             – zapis danych, kopie, scalanie przy synchronizacji
@@ -110,7 +114,7 @@ src/sync.ts              – klient synchronizacji
 src/components/          – widoki
 api/sync.ts              – Vercel Function (Upstash Redis)
 vite-plan.ts             – wybór planu przy budowaniu (alias #active-plan), nazwy w HTML, zasoby
-public/, public-fit/     – zasoby wspólne i PICP / manifest i ikony Fit
+public/, public-fit/     – zasoby wspólne i PICP / manifest, ikony, ilustracje i service worker Fit
 ```
 
 W bundlu jest tylko jeden plan. Aplikacja nie przełącza planów w trakcie działania.
@@ -140,7 +144,7 @@ Kluczy, identyfikatorów dni i ćwiczeń oraz formatu `v: 1` planu PICP nie woln
 ### Dodanie kolejnego planu
 
 1. Dopisz identyfikator w `src/plans/ids.ts`, a dni i wersję danych w `src/plans/types.ts`. Dni i klucze nie mogą się powtarzać między planami.
-2. Utwórz `src/plans/<id>/index.ts` i `Rules.tsx`, a manifest i ikony umieść w `public-<id>/`.
+2. Utwórz `src/plans/<id>/index.ts`, `Rules.tsx` i `ExerciseImage` (może eksportować `null`), a manifest i ikony umieść w `public-<id>/`.
 3. Dodaj plan do `PLANS` w `vite-plan.ts` oraz w `api/sync.ts` (własny klucz Redis i oznaczenie).
 4. Dodaj `.env.<id>` ze skryptami w `package.json` (i wyjątek w `.gitignore`) oraz testy na wzór `test/fit/`.
 

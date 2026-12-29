@@ -1,6 +1,7 @@
 // Prawdziwe buildy produkcyjne obu wariantów w katalogu tymczasowym.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -20,7 +21,9 @@ function build(plan: string | undefined, ...args: string[]) {
     encoding: 'utf8',
   })
   const file = (name: string) => readFileSync(join(out, name), 'utf8')
-  return { ok: res.status === 0, log: res.stdout + res.stderr, file, js: () => file(`assets/${readdirSync(join(out, 'assets')).find((f) => f.endsWith('.js'))}`) }
+  const files = () => readdirSync(out, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).sort()
+  const css = () => file(files().find((f) => f.endsWith('.css'))!)
+  return { ok: res.status === 0, files, css, log: res.stdout + res.stderr, file, js: () => file(`assets/${readdirSync(join(out, 'assets')).find((f) => f.endsWith('.js'))}`) }
 }
 
 test('brak zmiennej i picp dają ten sam, dotychczasowy wariant', () => {
@@ -39,6 +42,15 @@ test('brak zmiennej i picp dają ten sam, dotychczasowy wariant', () => {
   const js = none.js()
   for (const s of ['wodyn-picp-v1', 'wodyn-sync-key', 'Martwy ciąg klasyczny']) assert.ok(js.includes(s), s)
   assert.doesNotMatch(js + html, /wodyn-fit|fit-1|fit-a|Workout Fit|Kickback|Hip thrust/)
+
+  // ilustracje Fit nie zostawiają śladu: ani plików, ani komponentu, ani stylów
+  assert.deepEqual(
+    none.files().filter((f) => !f.startsWith('assets/')),
+    ['apple-touch-icon.png', 'assets', 'icon-192.png', 'icon-512.png', 'icon.svg', 'index.html', 'manifest.webmanifest', 'sw.js'],
+  )
+  assert.doesNotMatch(js + none.css() + none.file('sw.js'), /webp|exercises\/|ex-thumb|ex-preview|ilustracj|showModal/i)
+  // service worker zainstalowany u użytkowników PICP
+  assert.equal(createHash('sha256').update(none.file('sw.js')).digest('hex'), '9d405967974c8d0fbc734d8148a282207725baa1d1163627daf6c025fb864093')
 })
 
 test('fit: własna nazwa, manifest i klucze, bez treści planu picp', () => {
@@ -52,7 +64,8 @@ test('fit: własna nazwa, manifest i klucze, bez treści planu picp', () => {
   const manifest = JSON.parse(fit.file('manifest.webmanifest'))
   assert.equal(manifest.name, 'Wodyn Workout Fit – dziennik treningowy')
   assert.equal(manifest.short_name, 'Wodyn Fit')
-  assert.equal(fit.file('sw.js'), readFileSync(join(root, 'public/sw.js'), 'utf8'))
+  assert.equal(fit.file('sw.js'), readFileSync(join(root, 'public-fit/sw.js'), 'utf8'))
+  assert.equal(fit.files().filter((f) => /^exercises\/fit-[ab]-\w+\.webp$/.test(f)).length, 16)
   assert.notEqual(fit.file('icon.svg'), readFileSync(join(root, 'public/icon.svg'), 'utf8'))
 
   const js = fit.js()

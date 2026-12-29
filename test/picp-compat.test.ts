@@ -3,6 +3,8 @@
 // czyli sprzed obsługi wielu planów. Nie regeneruj go bieżącym kodem: zmiana wyniku = zmiana działania aplikacji.
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { AppData } from '../src/store'
 import { SECRET, fakeBackend, fakeStorage, serverEnv } from './fakes'
 import golden from './fixtures/picp-golden.json'
@@ -20,6 +22,7 @@ const plan = await import('../src/plan')
 const logic = await import('../src/logic')
 const store = await import('../src/store')
 const sync = await import('../src/sync')
+const { WorkoutView } = await import('../src/components/WorkoutView')
 const afterStart = { data: store.store.get(), stored: items.get(KEY), writes: [...writes] }
 
 beforeEach(() => {
@@ -97,6 +100,14 @@ test('synchronizacja: danych innego planu nie scala ani nie nadpisuje', async ()
   await sync.syncNow()
   assert.deepEqual(commands, [['GET', 'wodyn-picp:data']])
   assert.deepEqual(store.store.get(), journal)
+})
+
+test('widok treningu bez ilustracji', () => {
+  for (const { id: day } of plan.DAYS) {
+    const html = renderToStaticMarkup(createElement(WorkoutView, { week: 6, day, onSelect: () => {} }))
+    assert.match(html, /<div class="ex-head"><div class="ex-name-row">/)
+    assert.doesNotMatch(html, /<img|<dialog|ilustracj/i)
+  }
 })
 
 syncGuardTests({ id: 'picp', store, sync, local: journal, setKey: (key) => items.set('wodyn-sync-key', key) })
