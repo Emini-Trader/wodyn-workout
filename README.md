@@ -1,9 +1,19 @@
-# Wodyn × PICP – dziennik treningowy (8 tygodni)
+# Wodyn Workout – dziennik treningowy (8 tygodni)
 
-Aplikacja webowa zbudowana na bazie arkusza *Plan Wodyn PICP – dziennik 8 tygodni*.
+Jeden kod aplikacji, dwa niezależne programy. O tym, który trafia do builda, decyduje zmienna `VITE_WORKOUT_PLAN`:
+
+| Wartość | Program | Nazwa na telefonie |
+|---|---|---|
+| brak zmiennej lub `picp` | **Wodyn × PICP** – 3 treningi, 57 serii tygodniowo | Wodyn |
+| `fit` | **Wodyn Workout Fit** – 2 treningi (A / B), 34 serie tygodniowo | Wodyn Fit |
+| cokolwiek innego (także pusta wartość) | build kończy się błędem | – |
+
+Każdy program to osobny projekt na Vercelu, z osobnym adresem, historią i synchronizacją. Uruchomienie drugiego projektu, checklista i rollback: [docs/wdrozenie.md](docs/wdrozenie.md).
+
+## Program PICP
+
+Zbudowany na bazie arkusza *Plan Wodyn PICP – dziennik 8 tygodni*.
 Plan PON A / WT C / CZW B, 57 serii tygodniowo (19 + 19 + 19), zapis kg / powtórzeń / RIR seria po serii, postępy tydzień do tygodnia.
-
-## Program
 
 | Dzień | Trening | Bloki | Serie |
 |---|---|---|---:|
@@ -12,11 +22,24 @@ Plan PON A / WT C / CZW B, 57 serii tygodniowo (19 + 19 + 19), zapis kg / powtó
 | Czwartek | **B** – martwy ciąg · grzbiet | A martwy ciąg (4 serie) · B1/B2/B3 podciąganie neutralne + prostowanie ramion na wyciągu + wiosłowanie na wyciągu dolnym · C pec deck · D1/D2 przywodziciele + odwodziciele · E uginanie młotkowe | 19 |
 | | | **Razem** | **57** |
 
-Tydzień 1 to kalibracja (+1 RIR do celu), tydzień 4 kontrola zmęczenia, tydzień 8 ocena. Szczegóły (serie, powtórzenia, RIR, tempo, przerwy) są w zakładce **Plan** i w `src/plan.ts`.
+Tydzień 1 to kalibracja (+1 RIR do celu), tydzień 4 kontrola zmęczenia, tydzień 8 ocena. Szczegóły (serie, powtórzenia, RIR, tempo, przerwy) są w zakładce **Plan** i w `src/plans/picp/index.ts`.
 
 Zmiany względem pierwotnego arkusza: w poniedziałek wspięcia na palce stojąc mają 3 serie zamiast 2, we wtorek blok E to uginanie hantli na ławce skośnej zamiast wspięć na palce siedząc, a w czwartek martwy ciąg ma 4 serie zamiast 3 i zmieniono dobór ćwiczeń w blokach B3–E (blok D jest teraz dwuserią).
 
+## Program Fit
+
+8 tygodni, treningi A i B na zmianę w dowolne dni, 17 serii i 40–45 minut na sesję. Priorytet: nogi, pośladki, brzuch. RIR 2–3, bez serii do upadku. Szczegóły są w `src/plans/fit/index.ts`.
+
+Różnice w działaniu względem PICP:
+
+- **Ćwiczenia jednostronne** – jedna seria to obie strony, a wpisane powtórzenia dotyczą jednej nogi / strony.
+- **Progresja** – „Możesz dołożyć ciężar” pojawia się tylko, gdy każda seria ma górny zakres, zapisany RIR ≥ 2 i obciążenie większe od zera.
+- **Postępy** – wykresy ciężaru i powtórzeń każdego ćwiczenia zamiast e1RM trzech bojów.
+- **Trening** – rozgrzewka (bez zapisywania) i wskazówki techniczne przy ćwiczeniach.
+
 ## Co jest w środku
+
+Opis dotyczy planu PICP; Fit ma te same zakładki i mechanizmy.
 
 | Zakładka | Do czego |
 |---|---|
@@ -42,10 +65,13 @@ npm install
 ```
 
 ```bash
-npm run dev
+npm run dev        # PICP
+npm run dev:fit    # Fit
 ```
 
-Testy logiki domenowej i scalania danych:
+`npm run build` i `npm run build:fit` budują odpowiedni wariant do `dist/`. Skrypty `:fit` wczytują `VITE_WORKOUT_PLAN=fit` z pliku `.env.fit`; zmienna ustawiona w środowisku ma pierwszeństwo.
+
+Testy obu planów (logika, zgodność wsteczna, API na atrapie Redisa, buildy):
 
 ```bash
 npm test
@@ -65,26 +91,64 @@ To wystarczy: dane zapisują się w przeglądarce (localStorage). W zakładce **
 1. W projekcie na Vercelu: **Storage → Marketplace → Upstash (Redis) → Create / Connect**.
    Integracja sama doda zmienne `<PREFIKS>_REST_API_URL` i `<PREFIKS>_REST_API_TOKEN` (prefiks może być dowolny, np. `KV` lub domyślny `STORAGE`).
 2. **Settings → Environment Variables** → dodaj `SYNC_SECRET` z dowolnym długim hasłem.
-3. Zrób **Redeploy**.
+3. Zrób **Redeploy**. Obie grupy zmiennych ustaw tylko dla środowiska **Production** – na Preview API i tak odmawia synchronizacji (501).
 4. W aplikacji: **Zasady → Synchronizacja** → wpisz to samo hasło na każdym urządzeniu.
 
 Zmiany są wysyłane automatycznie kilka sekund po wpisaniu wyniku i pobierane przy każdym otwarciu aplikacji.
 Konflikty są scalane seria po serii (wygrywa nowsza zmiana), więc wpisy z dwóch urządzeń się nie nadpisują.
 
-## Struktura
+## Architektura
 
 ```
-src/plan.ts          – plan treningowy (ćwiczenia, serie, zakresy, RIR, tempo, przerwy)
-src/store.ts         – zapis danych + scalanie przy synchronizacji
-src/logic.ts         – e1RM, statystyki, progresja, przerwy, eksport CSV
-src/sync.ts          – klient synchronizacji
-src/components/      – widoki
-api/sync.ts          – Vercel Function (Upstash Redis)
+src/plans/<id>/index.ts  – definicja planu: ćwiczenia, przerwy, progresja, klucze danych, nazwy
+src/plans/<id>/Rules.tsx – treść zakładki Zasady
+src/plans/types.ts       – wspólny kształt planu
+src/plan.ts              – aktywny plan; reszta aplikacji importuje plan tylko stąd
+src/store.ts             – zapis danych, kopie, scalanie przy synchronizacji
+src/logic.ts             – e1RM, statystyki, progresja, przerwy, eksport CSV
+src/sync.ts              – klient synchronizacji
+src/components/          – widoki
+api/sync.ts              – Vercel Function (Upstash Redis)
+vite-plan.ts             – wybór planu przy budowaniu (alias #active-plan), nazwy w HTML, zasoby
+public/, public-fit/     – zasoby wspólne i PICP / manifest i ikony Fit
 ```
 
-Zmiana planu (np. inne ćwiczenie) = edycja `src/plan.ts`. Wyniki są przypięte do identyfikatora ćwiczenia (np. `pon-B1`):
+W bundlu jest tylko jeden plan. Aplikacja nie przełącza planów w trakcie działania.
+
+### Izolacja danych
+
+| | PICP | Fit |
+|---|---|---|
+| dziennik (localStorage) | `wodyn-picp-v1` | `wodyn-fit-v1` |
+| hasło synchronizacji (localStorage) | `wodyn-sync-key` | `wodyn-fit-sync-key` |
+| Redis | `wodyn-picp:data` | `wodyn-fit:data` |
+| oznaczenie danych i kopii | `"v": 1` | `"v": "fit-1", "plan": "fit"` |
+| pliki | `wodyn-dziennik-*` | `wodyn-fit-dziennik-*` |
+
+- Zbiór danych w Redisie wybiera serwer na podstawie własnej zmiennej `VITE_WORKOUT_PLAN`, nigdy żądanie. Błędna lub niepełna konfiguracja oznacza brak synchronizacji (501), a nie inny zbiór danych.
+- Import, API i klient synchronizacji odrzucają dane drugiego planu, niczego nie nadpisując.
+- Zmienne `VITE_*` trafiają do przeglądarki – nigdy nie wpisuj do nich sekretów.
+
+### Zgodność wsteczna PICP
+
+Kluczy, identyfikatorów dni i ćwiczeń oraz formatu `v: 1` planu PICP nie wolno zmieniać – odcięłoby to zapisane wyniki. Pilnuje tego `test/picp-compat.test.ts`: porównuje całą logikę z wynikami policzonymi kodem sprzed obsługi wielu planów (`test/fixtures/picp-golden.json`). Przy celowej zmianie planu PICP zaktualizuj wzorzec tylko w tej części, którą zmieniasz.
+
+### Kopie zapasowe
+
+**Zasady → Twoje dane → Kopia (JSON)** zapisuje cały dziennik. **Wczytaj kopię** pyta: *OK* zastępuje obecne dane, *Anuluj* łączy je z plikiem (wygrywa nowsza seria). Kopia działa tylko w swoim programie; starsze kopie PICP nadal się wczytują. CSV służy do analizy, nie da się go wczytać.
+
+### Dodanie kolejnego planu
+
+1. Dopisz identyfikator w `src/plans/ids.ts`, a dni i wersję danych w `src/plans/types.ts`. Dni i klucze nie mogą się powtarzać między planami.
+2. Utwórz `src/plans/<id>/index.ts` i `Rules.tsx`, a manifest i ikony umieść w `public-<id>/`.
+3. Dodaj plan do `PLANS` w `vite-plan.ts` oraz w `api/sync.ts` (własny klucz Redis i oznaczenie).
+4. Dodaj `.env.<id>` ze skryptami w `package.json` (i wyjątek w `.gitignore`) oraz testy na wzór `test/fit/`.
+
+### Zmiana ćwiczeń
+
+Zmiana planu = edycja `src/plans/<id>/index.ts`. Wyniki są przypięte do identyfikatora ćwiczenia (np. `pon-B1`):
 
 - **ten sam identyfikator** – zmiana nazwy lub zakresów zachowuje historię pod nową nazwą (tak zrobiono z wtorkowym `wt-E`),
-- **nowy identyfikator** (`id` w definicji ćwiczenia) – gdy ćwiczenie jest naprawdę inne, żeby stare wyniki nie mieszały się z nowymi. Stare ćwiczenie dopisuje się do listy `RETIRED`: jego wyniki zostają w danych i w synchronizacji, są widoczne w **Postępy → Historia ćwiczenia → Archiwum** i w eksporcie CSV, ale nie liczą się do realizacji planu ani podpowiedzi progresji.
+- **nowy identyfikator** (`id` w definicji ćwiczenia) – gdy ćwiczenie jest naprawdę inne, żeby stare wyniki nie mieszały się z nowymi. Stare ćwiczenie dopisuje się do listy `retired` planu: jego wyniki zostają w danych i w synchronizacji, są widoczne w **Postępy → Historia ćwiczenia → Archiwum** i w eksporcie CSV, ale nie liczą się do realizacji planu ani podpowiedzi progresji.
 
 e1RM = ciężar × (1 + (powtórzenia + RIR) / 30) – orientacyjny trend, nie test 1RM (jak w arkuszu).
