@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:fit": "vite --mode fit",
     "build": "tsc -b && vite build",
+    "build:fit": "tsc -b && vite build --mode fit",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vite build --config test/vite.config.mjs && cd dist-test && node --enable-source-maps --test"
+    "test": "vite build --config test/vite.config.mjs && vite build --config test/vite.config.mjs --mode fit && cd dist-test && node --enable-source-maps --test"
   },
   "dependencies": {
     "react": "^19.3.1",

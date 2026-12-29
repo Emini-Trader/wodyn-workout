@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { MODE_INFO, WEEK_INFO, type Mode } from '../plan'
-import { emptyData, isValidData, mergeData, store, todayISO } from '../store'
+import { Rules } from '#active-plan/Rules'
+import { MODE_INFO, PLAN, type Mode } from '../plan'
+import { emptyData, mergeData, parseBackup, store, todayISO } from '../store'
 import { toCSV } from '../logic'
 import { getSyncKey, setSyncKey, syncNow, useSyncStatus } from '../sync'
 import { Icon } from './Icon'
@@ -23,13 +24,12 @@ export function MoreView() {
 
   const onImport = async (f: File) => {
     try {
-      const parsed = JSON.parse(await f.text())
-      if (!isValidData(parsed)) throw new Error()
+      const parsed = parseBackup(await f.text())
       const replace = confirm('Zastąpić obecne dane zawartością pliku?\n\nOK – zastąp\nAnuluj – połącz z obecnymi danymi')
       store.replace(replace ? { ...parsed, updatedAt: Date.now() } : mergeData(store.get(), parsed), { local: true })
       setMsg('Zaimportowano dane.')
-    } catch {
-      setMsg('Nie udało się odczytać pliku – to nie jest kopia z tej aplikacji.')
+    } catch (e) {
+      setMsg((e as Error).message)
     }
   }
 
@@ -53,76 +53,16 @@ export function MoreView() {
         </dl>
       </section>
 
-      <section className="card rules">
-        <div className="card-title">RIR i progresja</div>
-        <p>
-          <b>RIR</b> – powtórzenia w zapasie. Cel: 2–3 w bojach, 1–2 w wybranych akcesoriach.
-        </p>
-        <p>
-          <b>Progresja</b> – gdy we wszystkich seriach osiągniesz górny zakres powtórzeń przy celu RIR, zwiększ ciężar. Nie zwiększaj
-          wszystkiego naraz. Aplikacja podpowiada to znacznikiem <span className="pill good inline"><Icon name="up" size={12} /> Dołóż ciężar</span>.
-        </p>
-        <p>
-          <b>e1RM</b> = ciężar × (1 + (powtórzenia + RIR) / 30) – orientacyjny trend siły, nie test maksymalny.
-        </p>
-      </section>
-
-      <section className="card rules">
-        <div className="card-title">Tempo</div>
-        <dl className="tempo">
-          <div>
-            <dt>20X0</dt>
-            <dd>2 s w dół, bez pauzy, dynamicznie w górę, bez pauzy</dd>
-          </div>
-          <div>
-            <dt>21X0</dt>
-            <dd>jak wyżej + 1 s pauzy na dole</dd>
-          </div>
-          <div>
-            <dt>2010</dt>
-            <dd>2 s w dół, 1 s w górę</dd>
-          </div>
-          <div>
-            <dt>2011</dt>
-            <dd>2 s w dół, 1 s w górę, 1 s napięcia na górze</dd>
-          </div>
-          <div>
-            <dt>3010</dt>
-            <dd>3 s w dół, bez pauzy, 1 s w górę</dd>
-          </div>
-          <div>
-            <dt>reset</dt>
-            <dd>ustaw pozycję przed każdym powtórzeniem</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="card rules">
-        <div className="card-title">Periodyzacja – 8 tygodni</div>
-        <ol className="phases">
-          {WEEK_INFO.map((w) => (
-            <li key={w.n}>
-              <span className="badge">{w.n}</span>
-              <span>
-                <b>{w.phase}</b>
-                {w.n === 1 || w.n === 4 || w.n === 8 ? <span className="muted"> – {w.hint}</span> : null}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="muted small">
-          Źródło: wariant jednej sesji wg nagrania Wodyna (18:53–19:15), PICP L1 (seria / przerwy / tempo), PICP L2 (dobór ćwiczeń). Konkretne serie, RIR i rozkład A/B/C to adaptacja.
-        </p>
-      </section>
+      <Rules />
 
       <section className="card">
         <div className="card-title">Twoje dane</div>
         <p className="muted small">Wyniki zapisują się automatycznie w tej przeglądarce. Rób od czasu do czasu kopię albo włącz synchronizację.</p>
         <div className="btn-row">
-          <button className="btn" onClick={() => download(`wodyn-dziennik-${todayISO()}.json`, JSON.stringify(store.get(), null, 2), 'application/json')}>
+          <button className="btn" onClick={() => download(`${PLAN.storage.filePrefix}-${todayISO()}.json`, JSON.stringify(store.get(), null, 2), 'application/json')}>
             <Icon name="download" size={18} /> Kopia (JSON)
           </button>
-          <button className="btn" onClick={() => download(`wodyn-dziennik-${todayISO()}.csv`, '﻿' + toCSV(store.get()), 'text/csv;charset=utf-8')}>
+          <button className="btn" onClick={() => download(`${PLAN.storage.filePrefix}-${todayISO()}.csv`, '﻿' + toCSV(store.get()), 'text/csv;charset=utf-8')}>
             <Icon name="download" size={18} /> Eksport CSV
           </button>
           <button className="btn" onClick={() => fileRef.current?.click()}>

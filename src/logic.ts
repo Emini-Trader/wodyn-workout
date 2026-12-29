@@ -1,5 +1,6 @@
 import {
   DAYS,
+  PLAN,
   RETIRED,
   WEEKS,
   dayById,
@@ -10,6 +11,7 @@ import {
   type Exercise,
   type Rest,
 } from './plan'
+import type { CsvColumn } from './plans/types'
 import { getSession, setKey, type AppData, type SetLog } from './store'
 
 export const isLogged = (s?: SetLog | null): s is SetLog => !!s && s.reps != null
@@ -68,11 +70,13 @@ export function previousSet(data: AppData, week: number, day: DayId, exId: strin
   return null
 }
 
-export type Suggestion = 'up' | 'hold' | null
+/** 'keep' – górny zakres osiągnięty, ale bez obciążenia, które można by zwiększyć */
+export type Suggestion = 'up' | 'hold' | 'keep' | null
 
 /**
  * Reguła progresji z arkusza: gdy w ostatnim zapisanym tygodniu wszystkie serie
  * osiągnęły górny zakres powtórzeń przy celu RIR – zwiększ ciężar.
+ * Plan z progression.strict wymaga dodatkowo zapisanego RIR i obciążenia w każdej serii.
  */
 export function progression(data: AppData, week: number, day: DayId, e: Exercise): { kind: Suggestion; fromWeek?: number } {
   for (let w = week - 1; w >= 1; w--) {
@@ -81,8 +85,10 @@ export function progression(data: AppData, week: number, day: DayId, e: Exercise
     if (!sets.some(isLogged)) continue
     if (!sets.every(isLogged)) return { kind: null, fromWeek: w }
     const [rirMin] = rirTarget(e, w)
-    const top = sets.every((s) => s!.reps! >= e.reps[1] && (s!.rir == null || s!.rir >= rirMin))
-    return { kind: top ? 'up' : 'hold', fromWeek: w }
+    const { strict } = PLAN.progression
+    const top = sets.every((s) => s!.reps! >= e.reps[1] && (s!.rir == null ? !strict : s!.rir >= rirMin))
+    if (!top) return { kind: 'hold', fromWeek: w }
+    return { kind: strict && !sets.every((s) => s!.kg) ? 'keep' : 'up', fromWeek: w }
   }
   return { kind: null }
 }
@@ -146,8 +152,16 @@ export function bestOfWeek(data: AppData, week: number, day: DayId, e: Exercise)
   return { maxKg, best1rm, volume, logged }
 }
 
+/** Średnia liczba powtórzeń w serii w danym tygodniu (dla ćwiczeń jednostronnych: na stronę) */
+export function avgReps(data: AppData, week: number, day: DayId, e: Exercise): number | null {
+  const sess = getSession(data, week, day)
+  const reps = Array.from({ length: e.sets }, (_, i) => sess?.sets[setKey(e.id, i)]).filter(isLogged).map((s) => s.reps!)
+  return reps.length ? Math.round((reps.reduce((a, b) => a + b, 0) / reps.length) * 10) / 10 : null
+}
+
 export function toCSV(data: AppData): string {
-  const rows = [['tydzien', 'dzien', 'data', 'blok', 'kod', 'cwiczenie', 'seria', 'kg', 'powtorzenia', 'rir', 'e1rm', 'uwagi_sesji']]
+  const columns = PLAN.csvColumns
+  const rows: string[][] = [columns]
   for (let w = 1; w <= WEEKS; w++)
     for (const d of DAYS) {
       const sess = getSession(data, w, d.id)
@@ -161,20 +175,24 @@ export function toCSV(data: AppData): string {
         for (let i = 0; i < e.sets; i++) {
           const s = sess.sets[setKey(e.id, i)]
           if (!isLogged(s)) continue
-          rows.push([
-            String(w),
-            d.weekday,
-            sess.date ?? '',
-            block,
-            e.code,
-            retired ? `${e.name} (archiwalne)` : e.name,
-            String(i + 1),
-            s.kg == null ? '' : String(s.kg),
-            String(s.reps),
-            s.rir == null ? '' : String(s.rir),
-            String(e1rm(s) ?? ''),
-            sess.notes ?? '',
-          ])
+          const row: Record<CsvColumn, string> = {
+            plan: PLAN.id,
+            tydzien: String(w),
+            dzien: d.weekday ?? '',
+            trening: d.session,
+            data: sess.date ?? '',
+            blok: block,
+            kod: e.code,
+            cwiczenie: retired ? `${e.name} (archiwalne)` : e.name,
+            seria: String(i + 1),
+            kg: s.kg == null ? '' : String(s.kg),
+            powtorzenia: String(s.reps),
+            powtorzenia_na: e.perSide ?? '',
+            rir: s.rir == null ? '' : String(s.rir),
+            e1rm: String(e1rm(s) ?? ''),
+            uwagi_sesji: sess.notes ?? '',
+          }
+          rows.push(columns.map((c) => row[c]))
         }
     }
   return rows.map((r) => r.map((c) => (/[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\n')

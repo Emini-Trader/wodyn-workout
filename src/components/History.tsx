@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { WEEKS, fmtRange, rirTarget, type DayId, type Exercise } from '../plan'
+import { PLAN, WEEKS, fmtRange, repsUnit, rirTarget, type DayId, type Exercise } from '../plan'
 import { getSession, setKey, useData } from '../store'
 import { bestOfWeek, fmtDate, fmtNum, fmtSet, isLogged, progression } from '../logic'
 import { Icon } from './Icon'
@@ -23,7 +23,7 @@ export function HistoryTable({ exercise: e, day, currentWeek }: { exercise: Exer
               {b.logged === 0 ? <span className="muted">–</span> : sets.map((s, i) => (isLogged(s) ? <span key={i}>{fmtSet(s)}</span> : null))}
             </span>
             <span className="hist-best">
-              {b.logged > 0 && (e.main ? b.best1rm != null && <>{fmtNum(b.best1rm)}<small>e1RM</small></> : <>{fmtNum(b.volume)}<small>kg obj.</small></>)}
+              {b.logged > 0 && (e.main ? b.best1rm != null && <>{fmtNum(b.best1rm)}<small>e1RM</small></> : PLAN.progress.exerciseTrends ? b.maxKg != null && <>{fmtNum(b.maxKg)}<small>max kg</small></> : <>{fmtNum(b.volume)}<small>kg obj.</small></>)}
             </span>
           </li>
         )
@@ -52,7 +52,7 @@ export function HistorySheet({ exercise: e, day, currentWeek, onClose }: { exerc
             <div className="eyebrow">Historia ćwiczenia</div>
             <h2>{e.name}</h2>
             <div className="muted small">
-              Cel: {e.sets} × {fmtRange(e.reps)} powt. · RIR {fmtRange(rirTarget(e, currentWeek))} · tempo {e.tempo}
+              Cel: {e.sets} × {fmtRange(e.reps)} {repsUnit(e)} · RIR {fmtRange(rirTarget(e, currentWeek))} · tempo {e.tempo}
             </div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Zamknij">
@@ -61,14 +61,17 @@ export function HistorySheet({ exercise: e, day, currentWeek, onClose }: { exerc
         </div>
         {prog.kind === 'up' && (
           <p className="pill good block-pill">
-            <Icon name="up" size={14} /> W tygodniu {prog.fromWeek} wszystkie serie na górze zakresu – zwiększ ciężar.
+            <Icon name="up" size={14} /> W tygodniu {prog.fromWeek} {PLAN.progression.upText}
           </p>
         )}
         {prog.kind === 'hold' && (
-          <p className="muted small">W tygodniu {prog.fromWeek} nie wszystkie serie osiągnęły {e.reps[1]} powt. – zostań przy ciężarze i dokładaj powtórzenia.</p>
+          <p className="muted small">
+            W tygodniu {prog.fromWeek} {PLAN.progression.holdText(e)}
+          </p>
         )}
+        {prog.kind === 'keep' && <p className="muted small">W tygodniu {prog.fromWeek} wszystkie serie na górze zakresu – skup się na spokojnym, dokładnym ruchu.</p>}
         <HistoryTable exercise={e} day={day} currentWeek={currentWeek} />
-        <p className="muted small">Zapis: kg × powtórzenia @RIR</p>
+        <p className="muted small">Zapis: kg × powtórzenia{e.perSide ? ` na ${e.perSide}` : ''} @RIR</p>
       </div>
     </div>
   )

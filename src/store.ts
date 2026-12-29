@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import type { DayId } from './plan'
+import { PLAN, type DayId } from './plan'
+import type { PlanId } from './plans/ids'
 
 export interface SetLog {
   kg: number | null
@@ -19,21 +20,29 @@ export interface SessionLog {
 }
 
 export interface AppData {
-  v: 1
+  /** wersja formatu: 1 = historyczny format picp, inne plany mają własne oznaczenie */
+  v: 1 | 'fit-1'
+  /** plan, z którego pochodzą dane; brak = picp (dotychczasowe dane nie mają tego pola) */
+  plan?: PlanId
   weeks: Record<string, Partial<Record<DayId, SessionLog>>>
   updatedAt: number
 }
 
-const KEY = 'wodyn-picp-v1'
+const { dataKey: KEY, version: VERSION, tag: TAG } = PLAN.storage
 
-export const emptyData = (): AppData => ({ v: 1, weeks: {}, updatedAt: 0 })
+export const emptyData = (): AppData => ({ v: VERSION, ...(TAG && { plan: TAG }), weeks: {}, updatedAt: 0 })
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Czy dane (z pliku lub z chmury) należą do innego planu niż uruchomiony */
+export const isForeignData = (x: unknown): boolean => isObject(x) && (x.plan === undefined ? 'picp' : x.plan) !== PLAN.id
 
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && parsed.v === 1 && typeof parsed.weeks === 'object') return parsed
+      if (parsed && parsed.v === VERSION && typeof parsed.weeks === 'object') return parsed
     }
   } catch {
     /* brak dostępu do storage – startujemy od zera */
@@ -125,7 +134,7 @@ export function updateSessionMeta(week: number, day: DayId, patch: { date?: stri
  * Każda seria i metadane sesji mają własny znacznik czasu – wygrywa nowsza zmiana.
  */
 export function mergeData(a: AppData, b: AppData): AppData {
-  const out: AppData = { v: 1, weeks: {}, updatedAt: Math.max(a.updatedAt, b.updatedAt) }
+  const out: AppData = { ...emptyData(), updatedAt: Math.max(a.updatedAt, b.updatedAt) }
   const weeks = new Set([...Object.keys(a.weeks), ...Object.keys(b.weeks)])
   for (const w of weeks) {
     const wa = a.weeks[w] ?? {}
@@ -152,9 +161,28 @@ export function mergeData(a: AppData, b: AppData): AppData {
   return out
 }
 
+/** Wersja, plan i kształt danych: weeks → tydzień → dzień → sets → seria. Ten sam warunek ma api/sync.ts. */
 export function isValidData(x: unknown): x is AppData {
-  if (!x || typeof x !== 'object') return false
-  const { v, weeks } = x as AppData
-  // typeof null === 'object', a mergeData wywraca się na weeks: null
-  return v === 1 && typeof weeks === 'object' && weeks !== null
+  if (!isObject(x) || x.v !== VERSION || isForeignData(x) || !isObject(x.weeks)) return false
+  return Object.values(x.weeks).every(
+    (week) =>
+      isObject(week) &&
+      Object.values(week).every((day) => isObject(day) && isObject(day.sets) && Object.values(day.sets).every(isObject)),
+  )
+}
+
+/** Odczyt pliku kopii. Rzuca błąd z komunikatem dla użytkownika, gdy to nie jest kopia tego planu. */
+export function parseBackup(text: string): AppData {
+  let parsed: Partial<AppData> | null
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    parsed = null
+  }
+  if (isValidData(parsed)) return parsed
+  throw new Error(
+    parsed?.weeks && isForeignData(parsed)
+      ? 'Ta kopia pochodzi z innego programu treningowego. Nic nie zostało zmienione.'
+      : 'Nie udało się odczytać pliku – to nie jest kopia z tej aplikacji.',
+  )
 }

@@ -1286,3 +1286,48 @@ tr.current {
   font-size: 0.68rem;
   color: var(--muted);
 }
+
+/* ---------- plany z rozgrzewką, wskazówkami i zestawieniem ćwiczeń ---------- */
+.warmup p {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+}
+.warmup p.small {
+  font-size: 0.82rem;
+}
+.warmup p:last-child {
+  margin-bottom: 0;
+}
+.ex-head .cue {
+  margin: 6px 0 0;
+}
+.plan-ex .cue {
+  flex-basis: 100%;
+}
+.trend-day {
+  margin-top: 12px;
+}
+.trend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.trend-list button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.9rem;
+}
+.trend-values {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
