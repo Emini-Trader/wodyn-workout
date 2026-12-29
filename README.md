@@ -91,7 +91,7 @@ To wystarczy: dane zapisują się w przeglądarce (localStorage). W zakładce **
 1. W projekcie na Vercelu: **Storage → Marketplace → Upstash (Redis) → Create / Connect**.
    Integracja sama doda zmienne `<PREFIKS>_REST_API_URL` i `<PREFIKS>_REST_API_TOKEN` (prefiks może być dowolny, np. `KV` lub domyślny `STORAGE`).
 2. **Settings → Environment Variables** → dodaj `SYNC_SECRET` z dowolnym długim hasłem.
-3. Zrób **Redeploy**. Obie grupy zmiennych ustaw tylko dla środowiska **Production** – na Preview API i tak odmawia synchronizacji (501).
+3. Zrób **Redeploy**. Obie grupy zmiennych ustaw tylko dla środowiska **Production** i włącz w projekcie dostęp do **System Environment Variables**: API synchronizuje tylko przy `VERCEL_ENV=production`, a w każdym innym przypadku, także przy braku tej zmiennej, odpowiada 501.
 4. W aplikacji: **Zasady → Synchronizacja** → wpisz to samo hasło na każdym urządzeniu.
 
 Zmiany są wysyłane automatycznie kilka sekund po wpisaniu wyniku i pobierane przy każdym otwarciu aplikacji.
@@ -126,7 +126,7 @@ W bundlu jest tylko jeden plan. Aplikacja nie przełącza planów w trakcie dzia
 | pliki | `wodyn-dziennik-*` | `wodyn-fit-dziennik-*` |
 
 - Zbiór danych w Redisie wybiera serwer na podstawie własnej zmiennej `VITE_WORKOUT_PLAN`, nigdy żądanie. Błędna lub niepełna konfiguracja oznacza brak synchronizacji (501), a nie inny zbiór danych.
-- Import, API i klient synchronizacji odrzucają dane drugiego planu, niczego nie nadpisując.
+- Import, API i klient synchronizacji odrzucają dane drugiego planu i dane o nieprawidłowej strukturze, niczego nie nadpisując.
 - Zmienne `VITE_*` trafiają do przeglądarki – nigdy nie wpisuj do nich sekretów.
 
 ### Zgodność wsteczna PICP

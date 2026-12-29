@@ -20,13 +20,15 @@ const setStatus = (s: SyncStatus) => {
   listeners.forEach((l) => l())
 }
 
+export const getSyncStatus = () => status
+
 export function useSyncStatus() {
   return useSyncExternalStore(
     (fn) => {
       listeners.add(fn)
       return () => listeners.delete(fn)
     },
-    () => status,
+    getSyncStatus,
   )
 }
 
@@ -50,6 +52,7 @@ export function setSyncKey(key: string) {
 }
 
 const FOREIGN = 'W chmurze są dane innego programu – synchronizacja zatrzymana, nic nie zapisano'
+const INVALID = 'Dane w chmurze są nieprawidłowe – synchronizacja zatrzymana, nic nie zapisano'
 
 async function call(method: 'GET' | 'PUT', key: string, body?: AppData) {
   const res = await fetch('/api/sync', {
@@ -60,8 +63,9 @@ async function call(method: 'GET' | 'PUT', key: string, body?: AppData) {
   if (res.status === 401) throw new Error('Nieprawidłowy klucz synchronizacji')
   if (res.status === 501) throw new Error('Synchronizacja nie jest skonfigurowana na serwerze')
   if (res.status === 409) throw new Error(FOREIGN)
+  if (res.status === 422) throw new Error(INVALID)
   if (!res.ok) throw new Error(`Błąd serwera (${res.status})`)
-  return res.json() as Promise<{ data: AppData | null }>
+  return res.json() as Promise<{ data?: unknown } | null>
 }
 
 let running: Promise<void> | null = null
@@ -79,11 +83,12 @@ export function syncNow(): Promise<void> {
     try {
       do {
         again = false
-        const { data: remote } = await call('GET', key)
-        // danych innego planu nie scalamy ani nie nadpisujemy
+        const remote = (await call('GET', key))?.data
+        // Pusty dziennik to wyłącznie null. Danych innego planu ani nieprawidłowych nie scalamy i nie nadpisujemy.
         if (isForeignData(remote)) throw new Error(FOREIGN)
+        if (remote !== null && !isValidData(remote)) throw new Error(INVALID)
         const local = store.get()
-        const merged = remote && isValidData(remote) ? mergeData(local, remote) : local
+        const merged = remote ? mergeData(local, remote) : local
         if (JSON.stringify(merged.weeks) !== JSON.stringify(local.weeks)) store.replace(merged)
         if (!remote || JSON.stringify(merged.weeks) !== JSON.stringify(remote.weeks)) await call('PUT', key, merged)
       } while (again)

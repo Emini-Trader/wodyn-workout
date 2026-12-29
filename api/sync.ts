@@ -7,8 +7,14 @@
 //   VITE_WORKOUT_PLAN                           – ta sama zmienna, która wybiera plan przy budowaniu (brak = picp)
 
 // Plik celowo nie importuje nic z src/ (Vercel kompiluje funkcje osobno); zgodność z planami pilnuje test/api-sync.test.ts.
+
 /** Zbiór danych i format na plan. `tag` = wymagane pole `plan` w danych (picp: historyczny format bez pola). */
-const PLANS: Record<string, { dataKey: string; version: unknown; tag?: string }> = {
+interface PlanData {
+  dataKey: string
+  version: unknown
+  tag?: string
+}
+const PLANS: Record<string, PlanData> = {
   picp: { dataKey: 'wodyn-picp:data', version: 1 },
   fit: { dataKey: 'wodyn-fit:data', version: 'fit-1', tag: 'fit' },
 }
@@ -32,9 +38,9 @@ function upstash(): { url: string; token: string } | null {
 
 /** Plan wybiera wyłącznie konfiguracja serwera, nigdy żądanie. Cokolwiek niejasnego = synchronizacja niedostępna (501). */
 function env() {
-  // Preview i vercel dev mogą dostać zmienne produkcyjnej bazy – poza produkcją nie synchronizujemy.
-  const target = process.env.VERCEL_ENV
-  if (target && target !== 'production') return null
+  // Preview i vercel dev mogą dostać zmienne produkcyjnej bazy. Synchronizujemy tylko przy jednoznacznej produkcji:
+  // brak VERCEL_ENV (wyłączone System Environment Variables) też oznacza odmowę.
+  if (process.env.VERCEL_ENV !== 'production') return null
   const id = process.env.VITE_WORKOUT_PLAN ?? 'picp'
   const plan = Object.keys(PLANS).includes(id) ? PLANS[id] : null
   const db = upstash()
@@ -54,6 +60,24 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   })
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Ten sam kształt sprawdza isValidData w src/store.ts: weeks → tydzień → dzień → sets → seria. */
+const isWeeks = (weeks: unknown) =>
+  isObject(weeks) &&
+  Object.values(weeks).every(
+    (week) =>
+      isObject(week) &&
+      Object.values(week).every((day) => isObject(day) && isObject(day.sets) && Object.values(day.sets).every(isObject)),
+  )
+
+/** Problem z dziennikiem względem planu obsługiwanego przez serwer albo null, gdy jest prawidłowy */
+function problem(data: unknown, plan: PlanData): 'wrong_plan' | 'bad_shape' | null {
+  if (!isObject(data)) return 'bad_shape'
+  if ((data.plan === undefined ? 'picp' : data.plan) !== (plan.tag ?? 'picp')) return 'wrong_plan'
+  return data.v === plan.version && isWeeks(data.weeks) ? null : 'bad_shape'
+}
 
 async function redis(cfg: NonNullable<ReturnType<typeof env>>, command: (string | number)[]) {
   const res = await fetch(cfg.url, {
@@ -78,7 +102,12 @@ export async function GET(request: Request) {
   if (!g.cfg) return g.error
   try {
     const raw = await redis(g.cfg, ['GET', g.cfg.plan.dataKey])
-    return json({ data: typeof raw === 'string' ? JSON.parse(raw) : null })
+    if (raw === null) return json({ data: null })
+    if (typeof raw !== 'string') throw new Error('unexpected redis result')
+    // Błąd zamiast danych: klient (także starsza wersja) uznałby nieprawidłowe dane za pusty dziennik i je nadpisał.
+    const data: unknown = JSON.parse(raw)
+    const bad = problem(data, g.cfg.plan)
+    return bad ? json({ error: bad }, bad === 'wrong_plan' ? 409 : 422) : json({ data })
   } catch {
     return json({ error: 'storage_error' }, 502)
   }
@@ -89,16 +118,15 @@ export async function PUT(request: Request) {
   if (!g.cfg) return g.error
   const text = await request.text()
   if (text.length > MAX_BYTES) return json({ error: 'too_large' }, 413)
-  let body: { v?: unknown; plan?: unknown; weeks?: unknown }
+  let body: unknown
   try {
     body = JSON.parse(text)
   } catch {
     return json({ error: 'bad_json' }, 400)
   }
   const { plan } = g.cfg
-  // dane innego planu niż ten, który obsługuje serwer
-  if (body && (body.plan ?? 'picp') !== (plan.tag ?? 'picp')) return json({ error: 'wrong_plan' }, 409)
-  if (!body || body.v !== plan.version || typeof body.weeks !== 'object') return json({ error: 'bad_shape' }, 400)
+  const bad = problem(body, plan)
+  if (bad) return json({ error: bad }, bad === 'wrong_plan' ? 409 : 400)
   try {
     await redis(g.cfg, ['SET', plan.dataKey, text])
     return json({ ok: true })

@@ -32,9 +32,10 @@ const { dataKey: KEY, version: VERSION, tag: TAG } = PLAN.storage
 
 export const emptyData = (): AppData => ({ v: VERSION, ...(TAG && { plan: TAG }), weeks: {}, updatedAt: 0 })
 
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
 /** Czy dane (z pliku lub z chmury) należą do innego planu niż uruchomiony */
-export const isForeignData = (x: unknown): boolean =>
-  !!x && typeof x === 'object' && ((x as AppData).plan ?? 'picp') !== PLAN.id
+export const isForeignData = (x: unknown): boolean => isObject(x) && (x.plan === undefined ? 'picp' : x.plan) !== PLAN.id
 
 function load(): AppData {
   try {
@@ -160,11 +161,14 @@ export function mergeData(a: AppData, b: AppData): AppData {
   return out
 }
 
+/** Wersja, plan i kształt danych: weeks → tydzień → dzień → sets → seria. Ten sam warunek ma api/sync.ts. */
 export function isValidData(x: unknown): x is AppData {
-  if (!x || typeof x !== 'object') return false
-  const { v, weeks } = x as AppData
-  // typeof null === 'object', a mergeData wywraca się na weeks: null
-  return v === VERSION && typeof weeks === 'object' && weeks !== null && !isForeignData(x)
+  if (!isObject(x) || x.v !== VERSION || isForeignData(x) || !isObject(x.weeks)) return false
+  return Object.values(x.weeks).every(
+    (week) =>
+      isObject(week) &&
+      Object.values(week).every((day) => isObject(day) && isObject(day.sets) && Object.values(day.sets).every(isObject)),
+  )
 }
 
 /** Odczyt pliku kopii. Rzuca błąd z komunikatem dla użytkownika, gdy to nie jest kopia tego planu. */

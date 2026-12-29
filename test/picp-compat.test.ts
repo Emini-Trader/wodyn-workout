@@ -8,6 +8,7 @@ import { SECRET, fakeBackend, fakeStorage, serverEnv } from './fakes'
 import golden from './fixtures/picp-golden.json'
 import fixture from './fixtures/picp-v1.json'
 import { snapshot } from './fixtures/snapshot'
+import { syncGuardTests } from './sync-guard'
 
 const KEY = 'wodyn-picp-v1'
 const raw = JSON.stringify(fixture)
@@ -97,3 +98,5 @@ test('synchronizacja: danych innego planu nie scala ani nie nadpisuje', async ()
   assert.deepEqual(commands, [['GET', 'wodyn-picp:data']])
   assert.deepEqual(store.store.get(), journal)
 })
+
+syncGuardTests({ id: 'picp', store, sync, local: journal, setKey: (key) => items.set('wodyn-sync-key', key) })

@@ -9,13 +9,15 @@ Oba projekty Vercel korzystają z tego samego repozytorium i brancha `main`. Obe
 - [ ] Jeśli używasz synchronizacji: status „✓ Zsynchronizowano” na każdym urządzeniu.
 - [ ] W projekcie PICP nie ma zmiennej `VITE_WORKOUT_PLAN` (albo ma wartość `picp`).
 - [ ] Zmienne bazy (`*_REST_API_URL`, `*_REST_API_TOKEN`) i `SYNC_SECRET` mają w projekcie PICP zakres tylko **Production**.
-- [ ] W projekcie włączony jest dostęp do System Environment Variables – z `VERCEL_ENV` korzysta blokada synchronizacji na Preview.
+- [ ] **Wymagane, jeśli używasz synchronizacji:** Settings → Environment Variables → włączony dostęp do **System Environment Variables**. API synchronizuje wyłącznie przy `VERCEL_ENV=production`; gdy produkcja nie dostaje tej zmiennej, odpowiada 501. Ustawienie włącz przed merge – działa dopiero od następnego wdrożenia.
 
 ## 2. Po merge – kontrola PICP
 
 - [ ] Aplikacja pod dotychczasowym adresem pokazuje wszystkie tygodnie, uwagi i Archiwum.
 - [ ] Nowa kopia JSON zawiera te same wyniki co kopia sprzed wdrożenia.
 - [ ] Synchronizacja kończy się statusem „✓ Zsynchronizowano”.
+- [ ] Jeśli widzisz „Synchronizacja nie jest skonfigurowana na serwerze”: włącz System Environment Variables i zrób Redeploy. Wyniki są w tym czasie bezpieczne w przeglądarce i wyślą się po naprawie. Nie dodawaj `VERCEL_ENV` ręcznie.
+- [ ] Jeśli widzisz „Dane w chmurze są nieprawidłowe” lub „…innego programu”: niczego nie czyść, zrób kopię JSON na urządzeniu i sprawdź zawartość klucza w Upstash. Aplikacja celowo nie nadpisuje takich danych.
 
 ## 3. Nowy projekt Fit
 
@@ -30,11 +32,12 @@ Synchronizacja jest opcjonalna, bez niej wyniki zostają w przeglądarce:
 
 1. Utwórz **nową** bazę Upstash (sprawdź limity i koszt planu) i podłącz ją tylko do projektu Fit, tylko dla Production. Nie podłączaj bazy PICP.
 2. Dodaj `SYNC_SECRET` (Production) – inne hasło niż w PICP. Sekretów nigdy nie wpisuj do zmiennych `VITE_*`.
-3. Redeploy, a potem Zasady → Synchronizacja → hasło na każdym urządzeniu.
+3. Sprawdź, że System Environment Variables są włączone (jak w kroku 1).
+4. Redeploy, a potem Zasady → Synchronizacja → hasło na każdym urządzeniu.
 
 ## Preview
 
-Każdy push buduje Preview w obu projektach. Build nie łączy się z bazą, a API poza produkcją (`VERCEL_ENV` inne niż `production`) odpowiada 501, zanim użyje bazy. Żeby to sprawdzić, otwórz na Preview `/api/sync`: ma zwrócić `{"error":"not_configured"}`. Starsze Preview, zbudowane przed tą zmianą, nie mają tej blokady – nie wpisuj w nich hasła synchronizacji.
+Każdy push buduje Preview w obu projektach. Build nie łączy się z bazą, a API odpowiada 501 zawsze, gdy `VERCEL_ENV` nie jest dokładnie `production` (także przy braku zmiennej), zanim użyje bazy. Żeby to sprawdzić, otwórz na Preview `/api/sync`: ma zwrócić `{"error":"not_configured"}`. Starsze Preview, zbudowane przed tą zmianą, nie mają tej blokady – nie wpisuj w nich hasła synchronizacji.
 
 ## Rollback
 

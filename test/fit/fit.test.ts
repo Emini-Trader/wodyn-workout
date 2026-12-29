@@ -5,6 +5,7 @@ import type { DayId, Exercise } from '../../src/plan'
 import { plan as picpPlan } from '../../src/plans/picp/index'
 import picpFixture from '../fixtures/picp-v1.json'
 import { SECRET, fakeBackend, fakeStorage, serverEnv } from '../fakes'
+import { syncGuardTests } from '../sync-guard'
 
 const KEY = 'wodyn-fit-v1'
 const picpRaw = JSON.stringify(picpFixture)
@@ -242,4 +243,12 @@ test('synchronizacja: klient Fit przy serwerze picp niczego nie pobiera ani nie 
     assert.deepEqual(commands, [['GET', 'wodyn-picp:data']])
     assert.deepEqual(store.store.get(), local)
   }
+})
+
+syncGuardTests({
+  id: 'fit',
+  store,
+  sync,
+  local: { ...store.emptyData(), weeks: { 1: { 'fit-a': fullSession('fit-a', '2026-02-01') } }, updatedAt: 1 },
+  setKey: (key) => items.set('wodyn-fit-sync-key', key),
 })
