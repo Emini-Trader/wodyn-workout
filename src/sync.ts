@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { isValidData, mergeData, store, type AppData } from './store'
+import { PLAN } from './plan'
+import { isForeignData, isValidData, mergeData, store, type AppData } from './store'
 
 // Opcjonalna synchronizacja z chmurą (Vercel Function + Upstash Redis).
 // Bez skonfigurowanego klucza aplikacja działa w 100% lokalnie.
 
-const KEY_STORAGE = 'wodyn-sync-key'
+const KEY_STORAGE = PLAN.storage.syncKey
 
 export type SyncStatus =
   | { state: 'off' }
@@ -48,6 +49,8 @@ export function setSyncKey(key: string) {
   else void syncNow()
 }
 
+const FOREIGN = 'W chmurze są dane innego programu – synchronizacja zatrzymana, nic nie zapisano'
+
 async function call(method: 'GET' | 'PUT', key: string, body?: AppData) {
   const res = await fetch('/api/sync', {
     method,
@@ -56,6 +59,7 @@ async function call(method: 'GET' | 'PUT', key: string, body?: AppData) {
   })
   if (res.status === 401) throw new Error('Nieprawidłowy klucz synchronizacji')
   if (res.status === 501) throw new Error('Synchronizacja nie jest skonfigurowana na serwerze')
+  if (res.status === 409) throw new Error(FOREIGN)
   if (!res.ok) throw new Error(`Błąd serwera (${res.status})`)
   return res.json() as Promise<{ data: AppData | null }>
 }
@@ -76,6 +80,8 @@ export function syncNow(): Promise<void> {
       do {
         again = false
         const { data: remote } = await call('GET', key)
+        // danych innego planu nie scalamy ani nie nadpisujemy
+        if (isForeignData(remote)) throw new Error(FOREIGN)
         const local = store.get()
         const merged = remote && isValidData(remote) ? mergeData(local, remote) : local
         if (JSON.stringify(merged.weeks) !== JSON.stringify(local.weeks)) store.replace(merged)

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { DAYS, MODE_INFO, WEEKS, WEEK_INFO, dayById, fmtRange, rirTarget, type Block, type DayId, type Exercise } from '../plan'
+import { DAYS, MODE_INFO, PLAN, WEEKS, WEEK_INFO, dayById, dayLabel, fmtRange, repsUnit, rirTarget, type Block, type DayId, type Exercise } from '../plan'
 import { getSession, setKey, updateSessionMeta, updateSet, useData, type AppData, type SetLog } from '../store'
 import { bestOfWeek, e1rm, fmtNum, fmtSet, isLogged, previousSet, progression, restAfter, sessionStats, weekStats } from '../logic'
 import { restTimer } from '../timer'
@@ -58,7 +58,7 @@ export function WorkoutView({ week, day, onSelect }: Props) {
             )
           })}
         </div>
-        <div className="day-tabs" role="tablist" aria-label="Dzień treningowy">
+        <div className="day-tabs" style={{ gridTemplateColumns: `repeat(${DAYS.length}, 1fr)` }} role="tablist" aria-label="Dzień treningowy">
           {DAYS.map((x) => {
             const s = sessionStats(data, week, x.id)
             return (
@@ -77,9 +77,7 @@ export function WorkoutView({ week, day, onSelect }: Props) {
       <section className="hero card">
         <div className="hero-top">
           <div>
-            <div className="eyebrow">
-              {d.weekday} · Trening {d.session}
-            </div>
+            <div className="eyebrow">{dayLabel(d)}</div>
             <h1>{d.title}</h1>
           </div>
           <div className={`ring ${pct >= 100 ? 'done' : ''}`} style={{ ['--p' as string]: pct }} aria-label={`${pct}% wykonane`}>
@@ -97,6 +95,15 @@ export function WorkoutView({ week, day, onSelect }: Props) {
         </div>
         <p className="hint">{info.hint}</p>
       </section>
+
+      {d.warmup && (
+        <section className="card warmup">
+          <div className="card-title">Rozgrzewka</div>
+          <p>{d.warmup}</p>
+          <p className="muted small">Serii rozgrzewkowych nie zapisujesz – nie liczą się do planu.</p>
+          {PLAN.safetyNote && <p className="small">{PLAN.safetyNote}</p>}
+        </section>
+      )}
 
       <DayOverview data={data} week={week} day={day} />
 
@@ -128,7 +135,7 @@ export function WorkoutView({ week, day, onSelect }: Props) {
             <strong>Trening {d.session} zakończony</strong>
             {next && (
               <button className="link-btn" onClick={() => onSelect(next)}>
-                Następny: {dayById(next.day).weekday} {dayById(next.day).session}
+                Następny: {dayById(next.day).weekday ?? 'Trening'} {dayById(next.day).session}
                 {next.week !== week ? ` (tydz. ${next.week})` : ''} →
               </button>
             )}
@@ -169,6 +176,7 @@ function DayOverview({ data, week, day }: { data: AppData; week: number; day: Da
                       <span className="muted">
                         {' '}
                         {e.sets}×{fmtRange(e.reps)}
+                        {e.perSide && ` na ${e.perSide}`}
                       </span>
                     </span>
                   ))}
@@ -287,7 +295,7 @@ function ExerciseHead({ e, week, day, data, solo, onHistory }: { e: Exercise; we
       </div>
       <div className="targets">
         <span>
-          <b>{e.sets}</b> × <b>{fmtRange(e.reps)}</b> powt.
+          <b>{e.sets}</b> × <b>{fmtRange(e.reps)}</b> {repsUnit(e)}
         </span>
         <span>
           RIR <b>{fmtRange(rirTarget(e, week))}</b>
@@ -296,11 +304,13 @@ function ExerciseHead({ e, week, day, data, solo, onHistory }: { e: Exercise; we
           tempo <b>{e.tempo}</b>
         </span>
       </div>
+      {e.perSide && <p className="cue small">1 seria = obie strony. Wpisz powtórzenia na {e.perSide}.</p>}
+      {e.cue && <p className="cue muted small">{e.cue}</p>}
       {(prevSets.length > 0 || prog.kind === 'up' || best != null) && (
         <div className="ex-extra">
           {prog.kind === 'up' && (
             <span className="pill good">
-              <Icon name="up" size={14} /> Dołóż ciężar
+              <Icon name="up" size={14} /> {PLAN.progression.upLabel}
             </span>
           )}
           {prevSets.length > 0 && (
@@ -368,7 +378,7 @@ function SetRow({ e, i, label, week, day, data, rest, kgRef, focusKg }: SetRowPr
         {est != null && <small>{fmtNum(est)}</small>}
       </span>
       <NumInput ref={kgRef} label={`${e.name}, seria ${i + 1}: kg`} decimal value={s?.kg ?? null} placeholder={suggestion?.kg != null ? fmtNum(suggestion.kg) : e.bodyweight ? 'mc' : 'kg'} onChange={(v) => set({ kg: v })} />
-      <NumInput ref={repsRef} label={`${e.name}, seria ${i + 1}: powtórzenia`} value={s?.reps ?? null} max={100} placeholder={suggestion?.reps != null ? String(suggestion.reps) : fmtRange(e.reps)} onChange={(v) => set({ reps: v })} />
+      <NumInput ref={repsRef} label={`${e.name}, seria ${i + 1}: powtórzenia${e.perSide ? ` na ${e.perSide}` : ''}`} value={s?.reps ?? null} max={100} placeholder={suggestion?.reps != null ? String(suggestion.reps) : fmtRange(e.reps)} onChange={(v) => set({ reps: v })} />
       <NumInput label={`${e.name}, seria ${i + 1}: RIR`} value={s?.rir ?? null} max={10} placeholder={suggestion?.rir != null ? String(suggestion.rir) : String(rirTarget(e, week)[0])} onChange={(v) => set({ rir: v })} />
       <button
         className={`check ${logged ? 'on' : ''}`}

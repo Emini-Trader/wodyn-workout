@@ -3,4 +3,5 @@ dist
 dist-test
 .vercel
 .env*
+!.env.fit
 *.local

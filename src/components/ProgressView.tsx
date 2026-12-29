@@ -1,15 +1,17 @@
-import { useState } from 'react'
-import { DAYS, MAIN_LIFTS, RETIRED, SETS_PER_WEEK, WEEKS, allExercises, dayById, type DayId } from '../plan'
+import { useRef, useState } from 'react'
+import { DAYS, MAIN_LIFTS, PLAN, RETIRED, SETS_PER_WEEK, WEEKS, allExercises, dayById, type DayId } from '../plan'
 import { useData } from '../store'
 import { bestOfWeek, fmtDate, fmtNum, isLogged, sessionStats, weekStats } from '../logic'
 import { LineChart } from './LineChart'
 import { HistoryTable } from './History'
+import { ExerciseCharts, ExerciseSummary } from './ExerciseTrends'
 
 const weeks = Array.from({ length: WEEKS }, (_, i) => i + 1)
 
 export function ProgressView({ onOpen }: { onOpen: (week: number, day: DayId) => void }) {
   const data = useData()
   const exercises = allExercises()
+  const historyRef = useRef<HTMLElement>(null)
   const [exId, setExId] = useState(exercises[0].id)
   // archiwalne ćwiczenia pokazujemy tylko, jeśli mają jakiekolwiek zapisane serie
   const retired = RETIRED.filter((e) =>
@@ -125,14 +127,23 @@ export function ProgressView({ onOpen }: { onOpen: (week: number, day: DayId) =>
             </tbody>
           </table>
         </div>
-        <p className="muted small">e1RM = ciężar × (1 + (powtórzenia + RIR) / 30). To orientacyjny trend, nie test 1RM.</p>
+        {MAIN_LIFTS.length > 0 && <p className="muted small">e1RM = ciężar × (1 + (powtórzenia + RIR) / 30). To orientacyjny trend, nie test 1RM.</p>}
       </section>
 
-      <section className="card">
+      {PLAN.progress.exerciseTrends && (
+        <ExerciseSummary
+          onSelect={(id) => {
+            setExId(id)
+            historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+        />
+      )}
+
+      <section className="card" ref={historyRef}>
         <div className="card-title">Historia ćwiczenia</div>
         <select className="select" value={exId} onChange={(e) => setExId(e.target.value)} aria-label="Wybierz ćwiczenie">
           {DAYS.map((d) => (
-            <optgroup key={d.id} label={`${d.weekday} · ${d.session}`}>
+            <optgroup key={d.id} label={d.weekday ? `${d.weekday} · ${d.session}` : `Trening ${d.session}`}>
               {exercises
                 .filter((e) => e.day.id === d.id)
                 .map((e) => (
@@ -152,6 +163,7 @@ export function ProgressView({ onOpen }: { onOpen: (week: number, day: DayId) =>
             </optgroup>
           )}
         </select>
+        {PLAN.progress.exerciseTrends && <ExerciseCharts exercise={selected} day={selected.day.id} />}
         <HistoryTable exercise={selected} day={selected.day.id} />
       </section>
     </div>
