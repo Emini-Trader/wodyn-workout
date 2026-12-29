@@ -1,7 +1,7 @@
 // Service worker planu Fit (zastępuje public/sw.js tylko w tym wariancie).
 // Różnice: przy instalacji pobiera od razu całą aplikację i wszystkie ilustracje, więc offline działa po pierwszym uruchomieniu.
 // Po zmianie któregokolwiek obrazu podbij wersję – ilustracje są serwowane z cache bez odświeżania w tle.
-const CACHE = 'wodyn-fit-v2'
+const CACHE = 'wodyn-fit-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg']
 const IMAGES = [
   ...['A', 'B', 'C1', 'C2', 'D1', 'D2', 'E1', 'E2'].map((code) => `/exercises/fit-a-${code}.webp`),
